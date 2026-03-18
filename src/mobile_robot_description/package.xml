@@ -1,0 +1,15 @@
+<package format="3">
+  <name>mobile_robot_description</name>
+  <version>0.1.0</version>
+  <description>Four-wheel robot description and ros2_control config.</description>
+  <maintainer email="a1181522561@outlook.com">hz</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>xacro</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>ros2_control</exec_depend>
+  <exec_depend>ros2_controllers</exec_depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

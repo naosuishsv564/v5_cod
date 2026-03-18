@@ -1,0 +1,15 @@
+<package format="3">
+  <name>mobile_robot_navigation</name>
+  <version>0.1.0</version>
+  <description>Navigation maps, Nav2 configuration, and launch files for the mobile robot.</description>
+  <maintainer email="a1181522561@outlook.com">hz</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>nav2_bringup</exec_depend>
+  <exec_depend>mobile_robot_description</exec_depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

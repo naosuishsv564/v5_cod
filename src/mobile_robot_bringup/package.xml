@@ -1,0 +1,19 @@
+<package format="3">
+  <name>mobile_robot_bringup</name>
+  <version>0.1.0</version>
+  <description>Top-level launch and twist mux configuration for the mobile robot.</description>
+  <maintainer email="a1181522561@outlook.com">hz</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>twist_mux</exec_depend>
+  <exec_depend>teleop_twist_keyboard</exec_depend>
+  <exec_depend>mobile_robot_description</exec_depend>
+  <exec_depend>mobile_robot_sim</exec_depend>
+  <exec_depend>mobile_robot_navigation</exec_depend>
+  <exec_depend>mobile_robot_safety</exec_depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
