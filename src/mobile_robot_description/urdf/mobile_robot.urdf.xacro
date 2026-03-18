@@ -9,6 +9,7 @@
   <xacro:property name="wheel_x_offset" value="${(base_length / 2.0) - wheel_radius}"/>
   <xacro:property name="wheel_y_offset" value="${(base_width / 2.0) + (wheel_width / 2.0)}"/>
   <xacro:property name="sensor_z_offset" value="${base_clearance + (base_height * 0.5) + 0.02 - wheel_radius}"/>
+  <xacro:property name="sensor_front_mount_x" value="${(base_length / 2.0) + 0.015}"/>
 
   <material name="chassis_color">
     <color rgba="0.15 0.18 0.22 1.0"/>
@@ -129,7 +130,7 @@
   <joint name="ultrasonic_joint" type="fixed">
     <parent link="base_link"/>
     <child link="ultrasonic_link"/>
-    <origin xyz="${(base_length / 2.0) - 0.03} 0 ${sensor_z_offset}" rpy="0 0 0"/>
+    <origin xyz="${sensor_front_mount_x + 0.02} 0 ${sensor_z_offset}" rpy="0 0 0"/>
   </joint>
 
   <link name="ir_left_link">
@@ -156,7 +157,7 @@
   <joint name="ir_left_joint" type="fixed">
     <parent link="base_link"/>
     <child link="ir_left_link"/>
-    <origin xyz="${(base_length / 2.0) - 0.04} 0.055 ${sensor_z_offset}" rpy="0 0 ${pi / 7.2}"/>
+    <origin xyz="${sensor_front_mount_x} 0.055 ${sensor_z_offset}" rpy="0 0 ${pi / 7.2}"/>
   </joint>
 
   <link name="ir_right_link">
@@ -183,7 +184,7 @@
   <joint name="ir_right_joint" type="fixed">
     <parent link="base_link"/>
     <child link="ir_right_link"/>
-    <origin xyz="${(base_length / 2.0) - 0.04} -0.055 ${sensor_z_offset}" rpy="0 0 ${-pi / 7.2}"/>
+    <origin xyz="${sensor_front_mount_x} -0.055 ${sensor_z_offset}" rpy="0 0 ${-pi / 7.2}"/>
   </joint>
 
   <ros2_control name="mobile_robot_system" type="system">
