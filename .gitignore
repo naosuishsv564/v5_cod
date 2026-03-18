@@ -1,0 +1,15 @@
+.ace-tool/
+
+# ROS 2 / colcon workspace artifacts
+build/
+install/
+log/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Editor / OS noise
+.vscode/
+.idea/
+.DS_Store
