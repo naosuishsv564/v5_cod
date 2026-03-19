@@ -9,8 +9,14 @@ setup(
     data_files=[
         ("share/ament_index/resource_index/packages", [f"resource/{package_name}"]),
         (f"share/{package_name}", ["package.xml"]),
+        (f"share/{package_name}/config", ["config/fusion_params.yaml"]),
     ],
     install_requires=["setuptools"],
     tests_require=["pytest"],
     zip_safe=True,
+    entry_points={
+        "console_scripts": [
+            "fusion_node = mobile_robot_safety.fusion_node:main",
+        ],
+    },
 )

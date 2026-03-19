@@ -1,0 +1,12 @@
+mobile_robot_safety:
+  ros__parameters:
+    warning_distance: 0.45
+    danger_distance: 0.25
+    emergency_distance: 0.18
+    max_warning_speed: 0.15
+    ultrasonic_topic: /sensors/ultrasonic/front_center
+    ir_left_topic: /sensors/ir/left
+    ir_right_topic: /sensors/ir/right
+    cmd_vel_raw_topic: /cmd_vel_raw
+    cmd_vel_topic: /cmd_vel
+    fusion_risk_state_topic: /fusion_risk_state

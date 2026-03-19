@@ -13,6 +13,9 @@ def generate_launch_description() -> LaunchDescription:
     twist_mux_config = PathJoinSubstitution(
         [FindPackageShare("mobile_robot_bringup"), "config", "twist_mux.yaml"]
     )
+    fusion_params = PathJoinSubstitution(
+        [FindPackageShare("mobile_robot_safety"), "config", "fusion_params.yaml"]
+    )
 
     return LaunchDescription(
         [
@@ -22,6 +25,13 @@ def generate_launch_description() -> LaunchDescription:
                 executable="twist_mux",
                 parameters=[twist_mux_config, {"use_sim_time": True}],
                 remappings=[("/cmd_vel_out", "/cmd_vel_raw")],
+                output="screen",
+            ),
+            Node(
+                package="mobile_robot_safety",
+                executable="fusion_node",
+                name="mobile_robot_safety",
+                parameters=[fusion_params, {"use_sim_time": True}],
                 output="screen",
             ),
             Node(
