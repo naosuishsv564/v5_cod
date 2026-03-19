@@ -10,3 +10,5 @@ mobile_robot_safety:
     cmd_vel_raw_topic: /cmd_vel_raw
     cmd_vel_topic: /cmd_vel
     fusion_risk_state_topic: /fusion_risk_state
+    cmd_timeout: 0.5
+    sensor_timeout: 0.5
