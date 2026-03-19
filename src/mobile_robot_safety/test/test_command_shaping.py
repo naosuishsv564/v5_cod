@@ -37,10 +37,10 @@ def test_emergency_stop_zeroes_forward_motion() -> None:
     assert limited.linear_x == 0.0
 
 
-def test_invalid_measurement_falls_back_to_sensor_max_range() -> None:
-    assert sanitize_measurement(float("inf"), min_range=0.02, max_range=2.0) == 2.0
-    assert sanitize_measurement(float("nan"), min_range=0.02, max_range=2.0) == 2.0
-    assert sanitize_measurement(-0.1, min_range=0.02, max_range=2.0) == 2.0
+def test_invalid_measurement_is_rejected_for_conservative_fallback() -> None:
+    assert sanitize_measurement(float("inf"), min_range=0.02, max_range=2.0) is None
+    assert sanitize_measurement(float("nan"), min_range=0.02, max_range=2.0) is None
+    assert sanitize_measurement(-0.1, min_range=0.02, max_range=2.0) is None
 
 
 def test_missing_sensor_data_triggers_emergency_stop() -> None:

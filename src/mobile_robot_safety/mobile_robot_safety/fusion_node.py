@@ -31,7 +31,6 @@ DANGER_DISTANCE = DEFAULT_DANGER_DISTANCE
 EMERGENCY_DISTANCE = DEFAULT_EMERGENCY_DISTANCE
 MAX_WARNING_SPEED = WARNING_SPEED_LIMIT
 MAX_ANGULAR_SPEED = 1.5
-TURN_BIAS_GAIN = TURN_BIAS_SCALE
 DEFAULT_SENSOR_MAX_RANGE = 2.0
 DEFAULT_SENSOR_MIN_RANGE = 0.02
 DEFAULT_WINDOW_SIZE = 3
@@ -68,7 +67,7 @@ def shape_command(
     )
 
     limited_angular_z = clamp(
-        angular_z + (turn_bias * TURN_BIAS_GAIN),
+        angular_z + turn_bias,
         minimum=-MAX_ANGULAR_SPEED,
         maximum=MAX_ANGULAR_SPEED,
     )
@@ -79,9 +78,9 @@ def clamp(value: float, *, minimum: float, maximum: float) -> float:
     return max(minimum, min(value, maximum))
 
 
-def sanitize_measurement(value: float, *, min_range: float, max_range: float) -> float:
+def sanitize_measurement(value: float, *, min_range: float, max_range: float) -> float | None:
     if not math.isfinite(value) or value <= 0.0:
-        return max_range
+        return None
     return clip_range(value, min_range=min_range, max_range=max_range)
 
 
@@ -119,7 +118,7 @@ def evaluate_risk(
         warning_distance=warning_distance,
         danger_distance=danger_distance,
         emergency_front_distance=emergency_distance,
-        turn_bias_scale=TURN_BIAS_GAIN,
+        turn_bias_scale=TURN_BIAS_SCALE,
     )
     return RiskSnapshot(level=risk.level, turn_bias=risk.turn_bias)
 
@@ -202,6 +201,11 @@ class FusionNode(Node):
         min_range = self.sensor_min_range if msg.min_range <= 0.0 else msg.min_range
         max_range = self.sensor_max_range if msg.max_range <= 0.0 else msg.max_range
         clipped = sanitize_measurement(msg.range, min_range=min_range, max_range=max_range)
+        if clipped is None:
+            self._sensor_windows[sensor_name].clear()
+            self._sensor_update_times[sensor_name] = None
+            self._publish_shaped_command()
+            return
         self._sensor_windows[sensor_name].append(clipped)
         self._sensor_update_times[sensor_name] = time.monotonic()
         self._publish_shaped_command()
