@@ -6,7 +6,7 @@ PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 if str(PACKAGE_ROOT) not in sys.path:
     sys.path.insert(0, str(PACKAGE_ROOT))
 
-from mobile_robot_safety.risk_model import classify_risk, fuse_ranges
+from mobile_robot_safety.risk_model import classify_risk, fuse_ranges, limit_linear_speed
 
 
 def test_close_front_obstacle_triggers_emergency_stop_risk() -> None:
@@ -16,6 +16,16 @@ def test_close_front_obstacle_triggers_emergency_stop_risk() -> None:
     assert risk.level == "emergency_stop"
     assert risk.requires_intervention is True
     assert risk.turn_bias == 0.0
+
+
+def test_front_obstacle_warning_state_reduces_forward_speed() -> None:
+    fused = fuse_ranges(front=0.35, left=0.80, right=0.82)
+    risk = classify_risk(fused)
+    limited_speed = limit_linear_speed(risk.level, cmd_linear_x=0.4)
+
+    assert risk.level == "warning"
+    assert limited_speed < 0.4
+    assert limited_speed > 0.0
 
 
 def test_left_side_close_obstacle_biases_turn_right() -> None:
