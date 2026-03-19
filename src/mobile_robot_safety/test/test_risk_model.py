@@ -28,6 +28,18 @@ def test_front_obstacle_warning_state_reduces_forward_speed() -> None:
     assert limited_speed > 0.0
 
 
+def test_danger_state_caps_forward_speed_to_danger_limit() -> None:
+    limited_speed = limit_linear_speed("danger", cmd_linear_x=0.4)
+
+    assert limited_speed == 0.05
+
+
+def test_emergency_stop_zeroes_positive_forward_speed() -> None:
+    limited_speed = limit_linear_speed("emergency_stop", cmd_linear_x=0.2)
+
+    assert limited_speed == 0.0
+
+
 def test_left_side_close_obstacle_biases_turn_right() -> None:
     fused = fuse_ranges(front=0.55, left=0.18, right=0.60)
     risk = classify_risk(fused)
