@@ -1,5 +1,6 @@
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, RegisterEventHandler
+from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, FindExecutable, LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
@@ -13,9 +14,6 @@ def generate_launch_description() -> LaunchDescription:
     )
     robot_xacro = PathJoinSubstitution(
         [FindPackageShare("mobile_robot_description"), "urdf", "mobile_robot.urdf.xacro"]
-    )
-    controllers_file = PathJoinSubstitution(
-        [FindPackageShare("mobile_robot_description"), "ros2_control", "controllers.yaml"]
     )
     gazebo_launch = PathJoinSubstitution(
         [FindPackageShare("ros_gz_sim"), "launch", "gz_sim.launch.py"]
@@ -35,20 +33,6 @@ def generate_launch_description() -> LaunchDescription:
         package="robot_state_publisher",
         executable="robot_state_publisher",
         parameters=[{"robot_description": robot_description, "use_sim_time": True}],
-        output="screen",
-    )
-
-    controller_manager = Node(
-        package="controller_manager",
-        executable="ros2_control_node",
-        parameters=[
-            {"robot_description": robot_description, "use_sim_time": True},
-            controllers_file,
-        ],
-        remappings=[
-            ("/diff_drive_controller/cmd_vel_unstamped", "/cmd_vel_raw"),
-            ("/diff_drive_controller/odom", "/odom"),
-        ],
         output="screen",
     )
 
@@ -84,14 +68,20 @@ def generate_launch_description() -> LaunchDescription:
         output="screen",
     )
 
+    load_joint_state_broadcaster = RegisterEventHandler(
+        OnProcessExit(target_action=spawn_robot, on_exit=[joint_state_broadcaster])
+    )
+    load_diff_drive_controller = RegisterEventHandler(
+        OnProcessExit(target_action=joint_state_broadcaster, on_exit=[diff_drive_controller])
+    )
+
     return LaunchDescription(
         [
             DeclareLaunchArgument("spawn_z", default_value="0.02"),
             gazebo,
             state_publisher,
-            controller_manager,
             spawn_robot,
-            joint_state_broadcaster,
-            diff_drive_controller,
+            load_joint_state_broadcaster,
+            load_diff_drive_controller,
         ]
     )

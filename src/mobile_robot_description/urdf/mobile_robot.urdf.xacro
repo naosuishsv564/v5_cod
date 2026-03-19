@@ -189,7 +189,7 @@
 
   <ros2_control name="mobile_robot_system" type="system">
     <hardware>
-      <plugin>mock_components/GenericSystem</plugin>
+      <plugin>gz_ros2_control/GazeboSimSystem</plugin>
     </hardware>
     <joint name="left_front_wheel_joint">
       <command_interface name="velocity"/>
@@ -212,4 +212,14 @@
       <state_interface name="velocity"/>
     </joint>
   </ros2_control>
+
+  <gazebo>
+    <plugin filename="libgz_ros2_control-system.so" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>${xacro.abs_filename('../ros2_control/controllers.yaml')}</parameters>
+      <ros>
+        <remapping>/diff_drive_controller/cmd_vel_unstamped:=/cmd_vel_raw</remapping>
+        <remapping>/diff_drive_controller/odom:=/odom</remapping>
+      </ros>
+    </plugin>
+  </gazebo>
 </robot>

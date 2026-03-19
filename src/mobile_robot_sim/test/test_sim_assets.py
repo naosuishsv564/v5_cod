@@ -1,10 +1,12 @@
-from pathlib import Path
 import re
+from pathlib import Path
 
 
-WORLD_PATH = Path("src/mobile_robot_sim/worlds/indoor_demo.sdf")
-SIM_LAUNCH_PATH = Path("src/mobile_robot_sim/launch/sim.launch.py")
-BRINGUP_PACKAGE_PATH = Path("src/mobile_robot_bringup/package.xml")
+REPO_ROOT = Path(__file__).resolve().parents[3]
+WORLD_PATH = REPO_ROOT / "src/mobile_robot_sim/worlds/indoor_demo.sdf"
+SIM_LAUNCH_PATH = REPO_ROOT / "src/mobile_robot_sim/launch/sim.launch.py"
+BRINGUP_PACKAGE_PATH = REPO_ROOT / "src/mobile_robot_bringup/package.xml"
+DESCRIPTION_XACRO_PATH = REPO_ROOT / "src/mobile_robot_description/urdf/mobile_robot.urdf.xacro"
 
 
 def test_world_contains_floor_and_static_obstacles() -> None:
@@ -28,11 +30,32 @@ def test_sim_launch_wires_gazebo_robot_description_spawn_and_controllers() -> No
     assert "diff_drive_controller" in launch_text
     assert "spawn_z" in launch_text
     assert "DeclareLaunchArgument" in launch_text
+    assert "ros2_control_node" not in launch_text
     assert re.search(
         r"spawn_robot\s*=\s*Node\((?:(?!Node\().)*?-z\",\s*spawn_z",
         launch_text,
         flags=re.DOTALL,
     )
+    assert re.search(
+        r'joint_state_broadcaster\s*=\s*Node\((?:(?!Node\().)*?"/controller_manager"',
+        launch_text,
+        flags=re.DOTALL,
+    )
+    assert re.search(
+        r'diff_drive_controller\s*=\s*Node\((?:(?!Node\().)*?"/controller_manager"',
+        launch_text,
+        flags=re.DOTALL,
+    )
+
+
+def test_robot_description_uses_gz_ros2_control_integration() -> None:
+    xacro_text = DESCRIPTION_XACRO_PATH.read_text(encoding="utf-8")
+
+    assert "mock_components/GenericSystem" not in xacro_text
+    assert "gz_ros2_control/GazeboSimSystem" in xacro_text
+    assert 'filename="libgz_ros2_control-system.so"' in xacro_text
+    assert "gz_ros2_control::GazeboSimROS2ControlPlugin" in xacro_text
+    assert "controllers.yaml" in xacro_text
 
 
 def test_teleop_bringup_package_stays_within_task_3_scope() -> None:
