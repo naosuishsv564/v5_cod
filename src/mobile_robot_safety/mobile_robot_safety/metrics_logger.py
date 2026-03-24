@@ -23,10 +23,10 @@ class MissionMetrics:
         self.finish_time = self._resolve_timestamp(timestamp)
 
     def record_goal_completed(self, count: int = 1) -> None:
-        self.goal_completed_count += count
+        self.goal_completed_count += self._validate_count(count)
 
     def record_avoidance_trigger(self, count: int = 1) -> None:
-        self.avoidance_trigger_count += count
+        self.avoidance_trigger_count += self._validate_count(count)
 
     def observe_distance(self, distance: float) -> None:
         if distance is None or not math.isfinite(distance) or distance < 0.0:
@@ -52,3 +52,8 @@ class MissionMetrics:
 
     def _resolve_timestamp(self, timestamp: float | None) -> float:
         return self._time_source() if timestamp is None else timestamp
+
+    def _validate_count(self, count: int) -> int:
+        if count < 0:
+            raise ValueError("count must be greater than or equal to zero")
+        return count
