@@ -10,7 +10,12 @@ source install/setup.bash
 ros2 launch mobile_robot_bringup full_system.launch.py
 ```
 
-如果需要切换场景，先修改 `src/mobile_robot_sim/worlds/indoor_demo.sdf` 中的障碍物布局，再重新执行上述命令。
+正式导航演示请使用仓库默认成套资产：
+
+- 世界：`src/mobile_robot_sim/worlds/indoor_demo.sdf`
+- 地图：`src/mobile_robot_navigation/maps/demo_map.yaml`
+
+如果后续要扩展新的实验场景，必须同时准备匹配的世界文件和地图文件，不要只改单边世界布局。
 
 ## 演示前检查
 
@@ -31,7 +36,8 @@ ros2 launch mobile_robot_bringup full_system.launch.py
 
 1. 每次演示结束后，整理 `MissionMetrics.as_dict()` 输出的摘要结果。
 2. 至少记录目标完成次数、避障触发次数、最小安全距离和总耗时。
-3. 将结果填入答辩表格，便于和空旷、单障碍、多障碍场景横向对比。
+3. 当前仓库里的 `MissionMetrics` 是离线数据结构，需要由实验脚本、人工记录表或后续 ROS 包装层整理运行时事件。
+4. 将结果填入答辩表格，便于和空旷、单障碍、多障碍场景横向对比。
 
 ## 现场口径
 

@@ -17,7 +17,15 @@ source install/setup.bash
 ros2 launch mobile_robot_bringup full_system.launch.py
 ```
 
-默认世界文件是 `src/mobile_robot_sim/worlds/indoor_demo.sdf`。如果要切换实验场景，先修改这个文件中的障碍物模型，再重新启动整套系统。
+默认世界文件是 `src/mobile_robot_sim/worlds/indoor_demo.sdf`，默认导航地图是 `src/mobile_robot_navigation/maps/demo_map.yaml`。
+
+当前仓库内置且已经和 `Nav2` 静态地图对齐的资产只有这一组：
+
+- 世界：`src/mobile_robot_sim/worlds/indoor_demo.sdf`
+- 地图：`src/mobile_robot_navigation/maps/demo_map.yaml`
+- 栅格图：`src/mobile_robot_navigation/maps/demo_map.pgm`
+
+如果只改世界文件、不同时更新地图，导航实验结果会失真。
 
 ## 场景设计
 
@@ -30,21 +38,21 @@ ros2 launch mobile_robot_bringup full_system.launch.py
 
 ## 场景切换方式
 
-1. 打开 `src/mobile_robot_sim/worlds/indoor_demo.sdf`。
-2. 找到 `obstacle_1`、`obstacle_2`、`obstacle_3` 三个模型块。
-3. 按下列方式调整：
-   - 空旷场景：临时移除或注释 `obstacle_1`、`obstacle_2`、`obstacle_3`。
-   - 单障碍场景：只保留一个障碍块，其余两个移除或注释。
-   - 多障碍场景：保留三个障碍块，使用仓库默认布局。
-   - 左右不对称障碍场景：保留至少两个障碍块，并把左右两侧障碍的 `pose` 改成明显不对称距离。
-4. 保存后重新执行上面的标准启动命令。
+1. 如果要做正式导航实验，必须成对准备 `world + map` 资产，不能只改 `indoor_demo.sdf`。
+2. 当前仓库默认支持的是“多障碍场景”，直接使用现有 `indoor_demo.sdf + demo_map.*` 即可。
+3. 如果要扩展成空旷、单障碍或左右不对称场景，建议按下面方式准备新资产：
+   - 复制 `src/mobile_robot_sim/worlds/indoor_demo.sdf` 为新的场景世界文件。
+   - 按场景需求调整 `obstacle_1`、`obstacle_2`、`obstacle_3` 的保留、删除或 `pose`。
+   - 基于新的世界文件重新生成匹配的 `.pgm/.yaml` 地图。
+   - 启动时同时切换世界文件和导航地图文件。
+4. 如果当前只想验证安全层或 teleop，而不做 Nav2 导航对比，可以临时修改世界文件后只做非导航实验，但不要把这类结果和正式导航实验混在一起。
 
 ## 复现说明
 
 1. 使用同一张 `demo_map` 和同一套 `Nav2` 参数。
 2. 每个场景至少跑 3 次，记录平均值和极值。
 3. 每次实验都保留开始时间、结束时间和最终指标摘要。
-4. 指标记录器位于 `src/mobile_robot_safety/mobile_robot_safety/metrics_logger.py`，每次实验结束后把 `MissionMetrics.as_dict()` 的结果整理进实验表。
+4. 指标记录器位于 `src/mobile_robot_safety/mobile_robot_safety/metrics_logger.py`，当前提供的是离线数据结构；需要由实验脚本、人工记录表或后续 ROS 包装层把运行时事件整理成 `MissionMetrics.as_dict()` 摘要。
 5. 如果需要论文截图，建议保存 RViz 目标点轨迹、障碍物布局和最终指标表。
 
 ## 建议写法
