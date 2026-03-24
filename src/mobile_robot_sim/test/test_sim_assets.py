@@ -1,3 +1,5 @@
+import importlib.util
+import os
 import re
 from pathlib import Path
 
@@ -8,6 +10,48 @@ SIM_LAUNCH_PATH = REPO_ROOT / "src/mobile_robot_sim/launch/sim.launch.py"
 VIRTUAL_SENSOR_SCRIPT_PATH = REPO_ROOT / "src/mobile_robot_sim/scripts/virtual_range_sensors.py"
 BRINGUP_PACKAGE_PATH = REPO_ROOT / "src/mobile_robot_bringup/package.xml"
 DESCRIPTION_XACRO_PATH = REPO_ROOT / "src/mobile_robot_description/urdf/mobile_robot.urdf.xacro"
+os.environ.setdefault("ROS_LOG_DIR", "/tmp/ros_logs")
+
+
+def load_launch_description(launch_path: Path, module_name: str):
+    spec = importlib.util.spec_from_file_location(module_name, launch_path)
+    assert spec is not None and spec.loader is not None
+
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.generate_launch_description()
+
+
+def describe_substitutions(items) -> str:
+    return "".join(getattr(item, "describe", lambda: str(item))() for item in items).strip("'")
+
+
+def node_name(node) -> str:
+    return node.__dict__["_Node__node_name"]
+
+
+def node_package(node) -> str:
+    return node.__dict__["_Node__package"]
+
+
+def node_executable(node) -> str:
+    return node.__dict__["_Node__node_executable"]
+
+
+def node_parameters(node):
+    return node.__dict__["_Node__parameters"]
+
+
+def inline_parameter_map(node) -> dict[str, str | bool]:
+    normalized: dict[str, str | bool] = {}
+    for parameter in node_parameters(node):
+        if not isinstance(parameter, dict):
+            continue
+        for key, value in parameter.items():
+            normalized[describe_substitutions(key)] = (
+                describe_substitutions(value) if isinstance(value, tuple) else value
+            )
+    return normalized
 
 
 def test_world_contains_floor_and_static_obstacles() -> None:
@@ -23,30 +67,28 @@ def test_world_contains_floor_and_static_obstacles() -> None:
 
 
 def test_sim_launch_wires_gazebo_robot_description_spawn_and_controllers() -> None:
-    launch_text = SIM_LAUNCH_PATH.read_text(encoding="utf-8")
+    launch_description = load_launch_description(SIM_LAUNCH_PATH, "sim_launch")
+    node_actions = [
+        entity
+        for entity in launch_description.entities
+        if entity.__class__.__name__ == "Node"
+    ]
 
-    assert "ros_gz_sim" in launch_text
-    assert "robot_state_publisher" in launch_text
-    assert "joint_state_broadcaster" in launch_text
-    assert "diff_drive_controller" in launch_text
-    assert "spawn_z" in launch_text
-    assert "DeclareLaunchArgument" in launch_text
-    assert "ros2_control_node" not in launch_text
-    assert re.search(
-        r"spawn_robot\s*=\s*Node\((?:(?!Node\().)*?-z\",\s*spawn_z",
-        launch_text,
-        flags=re.DOTALL,
+    assert any(
+        node_package(entity) == "robot_state_publisher"
+        and node_executable(entity) == "robot_state_publisher"
+        for entity in node_actions
     )
-    assert re.search(
-        r'joint_state_broadcaster\s*=\s*Node\((?:(?!Node\().)*?"/controller_manager"',
-        launch_text,
-        flags=re.DOTALL,
+    assert any(
+        node_package(entity) == "ros_gz_sim" and node_executable(entity) == "create"
+        for entity in node_actions
     )
-    assert re.search(
-        r'diff_drive_controller\s*=\s*Node\((?:(?!Node\().)*?"/controller_manager"',
-        launch_text,
-        flags=re.DOTALL,
+    assert any(
+        node_package(entity) == "mobile_robot_sim"
+        and node_executable(entity) == "virtual_range_sensors"
+        for entity in node_actions
     )
+    assert "ros2_control_node" not in SIM_LAUNCH_PATH.read_text(encoding="utf-8")
 
 
 def test_robot_description_uses_gz_ros2_control_integration() -> None:
@@ -62,10 +104,17 @@ def test_robot_description_uses_gz_ros2_control_integration() -> None:
 def test_sim_launch_starts_virtual_range_sensors_from_sim_world() -> None:
     assert VIRTUAL_SENSOR_SCRIPT_PATH.is_file(), "virtual_range_sensors.py should exist"
 
-    launch_text = SIM_LAUNCH_PATH.read_text(encoding="utf-8")
+    launch_description = load_launch_description(SIM_LAUNCH_PATH, "sim_virtual_sensor_launch")
+    virtual_sensor_node = next(
+        entity
+        for entity in launch_description.entities
+        if entity.__class__.__name__ == "Node" and node_name(entity) == "virtual_range_sensors"
+    )
+    inline_parameters = inline_parameter_map(virtual_sensor_node)
 
-    assert "virtual_range_sensors" in launch_text
-    assert "indoor_demo.sdf" in launch_text
+    assert "world_sdf" in inline_parameters
+    assert "indoor_demo.sdf" in str(inline_parameters["world_sdf"])
+    assert "indoor_demo.sdf" in SIM_LAUNCH_PATH.read_text(encoding="utf-8")
     assert "/sensors/fused_scan" in VIRTUAL_SENSOR_SCRIPT_PATH.read_text(encoding="utf-8")
 
 

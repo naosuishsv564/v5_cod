@@ -5,11 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 from pathlib import Path
+import time
 import xml.etree.ElementTree as ET
 
 import rclpy
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
+from rclpy.executors import ExternalShutdownException
 from rclpy.time import Time
 from sensor_msgs.msg import LaserScan, Range
 from tf2_ros import Buffer, TransformException, TransformListener
@@ -59,6 +61,7 @@ IR_RIGHT_SENSOR = SensorSpec(
     max_range=1.8,
 )
 SENSOR_SPECS = (ULTRASONIC_SENSOR, IR_LEFT_SENSOR, IR_RIGHT_SENSOR)
+TF_WARNING_INTERVAL_SEC = 5.0
 
 
 def parse_pose_text(pose_text: str | None) -> tuple[float, float, float, float, float, float]:
@@ -76,21 +79,35 @@ def load_box_obstacles(world_sdf_path: Path) -> list[BoxObstacle]:
     obstacles: list[BoxObstacle] = []
 
     for model in root.findall(".//world/model"):
-        geometry_size = model.find("./link/collision/geometry/box/size")
-        if geometry_size is None or geometry_size.text is None:
-            continue
-
         model_x, model_y, _, _, _, model_yaw = parse_pose_text(model.findtext("pose"))
-        size_x, size_y, _ = (float(token) for token in geometry_size.text.split())
-        obstacles.append(
-            BoxObstacle(
-                center_x=model_x,
-                center_y=model_y,
-                half_x=size_x / 2.0,
-                half_y=size_y / 2.0,
-                yaw=model_yaw,
+        for link in model.findall("./link"):
+            link_x, link_y, link_yaw = combine_planar_pose(
+                model_x,
+                model_y,
+                model_yaw,
+                parse_pose_text(link.findtext("pose")),
             )
-        )
+            for collision in link.findall("./collision"):
+                geometry_size = collision.find("./geometry/box/size")
+                if geometry_size is None or geometry_size.text is None:
+                    continue
+
+                collision_x, collision_y, collision_yaw = combine_planar_pose(
+                    link_x,
+                    link_y,
+                    link_yaw,
+                    parse_pose_text(collision.findtext("pose")),
+                )
+                size_x, size_y, _ = (float(token) for token in geometry_size.text.split())
+                obstacles.append(
+                    BoxObstacle(
+                        center_x=collision_x,
+                        center_y=collision_y,
+                        half_x=size_x / 2.0,
+                        half_y=size_y / 2.0,
+                        yaw=collision_yaw,
+                    )
+                )
 
     return obstacles
 
@@ -99,6 +116,21 @@ def rotate_vector(x: float, y: float, yaw: float) -> tuple[float, float]:
     cos_yaw = math.cos(yaw)
     sin_yaw = math.sin(yaw)
     return (x * cos_yaw) - (y * sin_yaw), (x * sin_yaw) + (y * cos_yaw)
+
+
+def combine_planar_pose(
+    parent_x: float,
+    parent_y: float,
+    parent_yaw: float,
+    child_pose: tuple[float, float, float, float, float, float],
+) -> tuple[float, float, float]:
+    child_x, child_y, _, _, _, child_yaw = child_pose
+    rotated_x, rotated_y = rotate_vector(child_x, child_y, parent_yaw)
+    return (
+        parent_x + rotated_x,
+        parent_y + rotated_y,
+        parent_yaw + child_yaw,
+    )
 
 
 def quaternion_to_yaw(z: float, w: float) -> float:
@@ -186,6 +218,7 @@ class VirtualRangeSensors(Node):
         self._robot_base_frame = self.get_parameter("robot_base_frame").value
         self._tf_buffer = Buffer()
         self._tf_listener = TransformListener(self._tf_buffer, self, spin_thread=False)
+        self._last_tf_warning_times: dict[str, float] = {}
 
         self._scan_topic = self.get_parameter("scan_topic").value
         self._scan_frame_id = self._robot_base_frame
@@ -208,6 +241,7 @@ class VirtualRangeSensors(Node):
         )
 
         publish_period = 1.0 / float(self.get_parameter("publish_rate_hz").value)
+        self._scan_time = publish_period
         self.create_timer(publish_period, self._publish_virtual_sensors)
 
     def _handle_odom(self, msg: Odometry) -> None:
@@ -243,7 +277,7 @@ class VirtualRangeSensors(Node):
         scan_msg.angle_max = self._scan_angle_max
         scan_msg.range_min = self._scan_min_range
         scan_msg.range_max = self._scan_max_range
-        scan_msg.scan_time = 0.1
+        scan_msg.scan_time = self._scan_time
         scan_msg.time_increment = 0.0
         if self._scan_beam_count <= 1:
             scan_msg.angle_increment = 0.0
@@ -263,7 +297,8 @@ class VirtualRangeSensors(Node):
         robot_x, robot_y, robot_yaw = self._pose
         sensor_pose = self._lookup_sensor_pose(spec.frame_id)
         if sensor_pose is None:
-            return spec.max_range
+            self._warn_missing_sensor_pose(spec.frame_id)
+            return spec.min_range
 
         sensor_offset_x, sensor_offset_y, sensor_yaw = sensor_pose
         sensor_x_offset, sensor_y_offset = rotate_vector(sensor_offset_x, sensor_offset_y, robot_yaw)
@@ -291,6 +326,23 @@ class VirtualRangeSensors(Node):
             self._scan_max_range,
         )
 
+    def _warn_missing_sensor_pose(self, sensor_frame_id: str) -> None:
+        warning_times = getattr(self, "_last_tf_warning_times", {})
+        self._last_tf_warning_times = warning_times
+
+        now = time.monotonic()
+        last_warning = warning_times.get(sensor_frame_id)
+        if last_warning is not None and (now - last_warning) < TF_WARNING_INTERVAL_SEC:
+            return
+
+        warning_times[sensor_frame_id] = now
+        try:
+            self.get_logger().warning(
+                f"TF for sensor frame '{sensor_frame_id}' is unavailable; publishing minimum range for fail-closed safety."
+            )
+        except Exception:
+            return
+
     def _lookup_sensor_pose(self, sensor_frame_id: str) -> tuple[float, float, float] | None:
         try:
             transform = self._tf_buffer.lookup_transform(
@@ -310,14 +362,23 @@ class VirtualRangeSensors(Node):
         )
 
 
+def shutdown_node(node: Node, *, ok_fn=None, shutdown_fn=None) -> None:
+    node.destroy_node()
+    ok_fn = rclpy.ok if ok_fn is None else ok_fn
+    shutdown_fn = rclpy.shutdown if shutdown_fn is None else shutdown_fn
+    if ok_fn():
+        shutdown_fn()
+
+
 def main() -> None:
     rclpy.init()
     node = VirtualRangeSensors()
     try:
         rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
     finally:
-        node.destroy_node()
-        rclpy.shutdown()
+        shutdown_node(node)
 
 
 if __name__ == "__main__":
