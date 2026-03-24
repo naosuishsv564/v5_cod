@@ -23,6 +23,30 @@ def test_demo_map_yaml_exists_and_points_to_demo_map_pgm() -> None:
     assert re.search(r"^image:\s*demo_map\.pgm\s*$", map_yaml, flags=re.MULTILINE)
 
 
+def test_demo_map_covers_the_full_sim_world_extent() -> None:
+    map_yaml = MAP_YAML_PATH.read_text(encoding="utf-8")
+    pgm_header_lines = MAP_PGM_PATH.read_text(encoding="utf-8").splitlines()
+
+    width, height = (int(token) for token in pgm_header_lines[2].split())
+    resolution = float(re.search(r"^resolution:\s*([0-9.]+)\s*$", map_yaml, flags=re.MULTILINE).group(1))
+    origin_match = re.search(
+        r"^origin:\s*\[\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*\]\s*$",
+        map_yaml,
+        flags=re.MULTILINE,
+    )
+    assert origin_match is not None
+
+    origin_x = float(origin_match.group(1))
+    origin_y = float(origin_match.group(2))
+    max_x = origin_x + (width * resolution)
+    max_y = origin_y + (height * resolution)
+
+    assert origin_x <= -4.1
+    assert origin_y <= -4.1
+    assert max_x >= 4.1
+    assert max_y >= 4.1
+
+
 def test_nav2_params_enable_minimal_navigation_stack() -> None:
     assert NAV2_PARAMS_PATH.is_file(), "nav2_params.yaml should exist"
 

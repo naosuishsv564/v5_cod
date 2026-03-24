@@ -14,6 +14,7 @@ install(PROGRAMS
 
 if(BUILD_TESTING)
   ament_add_pytest_test(test_sim_assets test/test_sim_assets.py)
+  ament_add_pytest_test(test_virtual_range_sensors test/test_virtual_range_sensors.py)
 endif()
 
 ament_package()

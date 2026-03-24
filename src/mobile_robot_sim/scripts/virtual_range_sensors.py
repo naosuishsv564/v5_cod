@@ -10,7 +10,9 @@ import xml.etree.ElementTree as ET
 import rclpy
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
+from rclpy.time import Time
 from sensor_msgs.msg import LaserScan, Range
+from tf2_ros import Buffer, TransformException, TransformListener
 
 
 @dataclass(frozen=True)
@@ -26,9 +28,6 @@ class BoxObstacle:
 class SensorSpec:
     topic: str
     frame_id: str
-    offset_x: float
-    offset_y: float
-    yaw: float
     radiation_type: int
     field_of_view: float
     min_range: float
@@ -38,9 +37,6 @@ class SensorSpec:
 ULTRASONIC_SENSOR = SensorSpec(
     topic="/sensors/ultrasonic/front_center",
     frame_id="ultrasonic_link",
-    offset_x=0.205,
-    offset_y=0.0,
-    yaw=0.0,
     radiation_type=Range.ULTRASOUND,
     field_of_view=0.35,
     min_range=0.02,
@@ -49,9 +45,6 @@ ULTRASONIC_SENSOR = SensorSpec(
 IR_LEFT_SENSOR = SensorSpec(
     topic="/sensors/ir/left",
     frame_id="ir_left_link",
-    offset_x=0.185,
-    offset_y=0.055,
-    yaw=math.pi / 7.2,
     radiation_type=Range.INFRARED,
     field_of_view=0.18,
     min_range=0.02,
@@ -60,9 +53,6 @@ IR_LEFT_SENSOR = SensorSpec(
 IR_RIGHT_SENSOR = SensorSpec(
     topic="/sensors/ir/right",
     frame_id="ir_right_link",
-    offset_x=0.185,
-    offset_y=-0.055,
-    yaw=-math.pi / 7.2,
     radiation_type=Range.INFRARED,
     field_of_view=0.18,
     min_range=0.02,
@@ -179,7 +169,7 @@ class VirtualRangeSensors(Node):
         self.declare_parameter("world_sdf", "")
         self.declare_parameter("odom_topic", "/odom")
         self.declare_parameter("scan_topic", "/sensors/fused_scan")
-        self.declare_parameter("scan_frame_id", "base_link")
+        self.declare_parameter("robot_base_frame", "base_link")
         self.declare_parameter("scan_angle_min", -1.05)
         self.declare_parameter("scan_angle_max", 1.05)
         self.declare_parameter("scan_beam_count", 61)
@@ -193,9 +183,12 @@ class VirtualRangeSensors(Node):
 
         self._obstacles = load_box_obstacles(world_sdf)
         self._pose: tuple[float, float, float] | None = None
+        self._robot_base_frame = self.get_parameter("robot_base_frame").value
+        self._tf_buffer = Buffer()
+        self._tf_listener = TransformListener(self._tf_buffer, self, spin_thread=False)
 
         self._scan_topic = self.get_parameter("scan_topic").value
-        self._scan_frame_id = self.get_parameter("scan_frame_id").value
+        self._scan_frame_id = self._robot_base_frame
         self._scan_angle_min = float(self.get_parameter("scan_angle_min").value)
         self._scan_angle_max = float(self.get_parameter("scan_angle_max").value)
         self._scan_beam_count = int(self.get_parameter("scan_beam_count").value)
@@ -268,10 +261,15 @@ class VirtualRangeSensors(Node):
     def _sensor_distance(self, spec: SensorSpec) -> float:
         assert self._pose is not None
         robot_x, robot_y, robot_yaw = self._pose
-        sensor_x_offset, sensor_y_offset = rotate_vector(spec.offset_x, spec.offset_y, robot_yaw)
+        sensor_pose = self._lookup_sensor_pose(spec.frame_id)
+        if sensor_pose is None:
+            return spec.max_range
+
+        sensor_offset_x, sensor_offset_y, sensor_yaw = sensor_pose
+        sensor_x_offset, sensor_y_offset = rotate_vector(sensor_offset_x, sensor_offset_y, robot_yaw)
         sensor_x = robot_x + sensor_x_offset
         sensor_y = robot_y + sensor_y_offset
-        heading = robot_yaw + spec.yaw
+        heading = robot_yaw + sensor_yaw
         return raycast_distance(
             sensor_x,
             sensor_y,
@@ -291,6 +289,24 @@ class VirtualRangeSensors(Node):
             self._obstacles,
             self._scan_min_range,
             self._scan_max_range,
+        )
+
+    def _lookup_sensor_pose(self, sensor_frame_id: str) -> tuple[float, float, float] | None:
+        try:
+            transform = self._tf_buffer.lookup_transform(
+                self._robot_base_frame,
+                sensor_frame_id,
+                Time(),
+            )
+        except TransformException:
+            return None
+
+        translation = transform.transform.translation
+        rotation = transform.transform.rotation
+        return (
+            translation.x,
+            translation.y,
+            quaternion_to_yaw(rotation.z, rotation.w),
         )
 
 
