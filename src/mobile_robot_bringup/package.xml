@@ -9,6 +9,9 @@
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>twist_mux</exec_depend>
   <exec_depend>teleop_twist_keyboard</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <exec_depend>mobile_robot_description</exec_depend>
+  <exec_depend>mobile_robot_navigation</exec_depend>
   <exec_depend>mobile_robot_safety</exec_depend>
   <exec_depend>mobile_robot_sim</exec_depend>
   <export>
