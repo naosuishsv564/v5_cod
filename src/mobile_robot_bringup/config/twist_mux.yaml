@@ -1,5 +1,6 @@
 twist_mux:
   ros__parameters:
+    use_stamped: false
     output_topic: /cmd_vel_raw
     topics:
       teleop:

@@ -30,16 +30,21 @@ def test_nav2_params_enable_minimal_navigation_stack() -> None:
 
     for required_section in ("amcl:", "bt_navigator:", "controller_server:"):
         assert required_section in nav2_params
+    assert "/sensors/fused_scan" in nav2_params
+    assert "obstacle_layer" in nav2_params
 
 
-def test_navigation_launch_remaps_nav2_cmd_vel_to_mux_input() -> None:
+def test_navigation_launch_runs_amcl_and_remaps_nav2_cmd_vel_to_mux_input() -> None:
     assert NAVIGATION_LAUNCH_PATH.is_file(), "navigation.launch.py should exist"
 
     launch_text = NAVIGATION_LAUNCH_PATH.read_text(encoding="utf-8")
 
     assert "/cmd_vel_nav" in launch_text
+    assert "nav2_amcl" in launch_text
+    assert "\"amcl\"" in launch_text or "'amcl'" in launch_text
     assert "controller_server" in launch_text
     assert "bt_navigator" in launch_text
+    assert "static_transform_publisher" not in launch_text
 
 
 def test_full_system_launch_starts_sim_navigation_mux_and_safety() -> None:

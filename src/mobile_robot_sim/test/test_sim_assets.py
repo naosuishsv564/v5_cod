@@ -5,6 +5,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[3]
 WORLD_PATH = REPO_ROOT / "src/mobile_robot_sim/worlds/indoor_demo.sdf"
 SIM_LAUNCH_PATH = REPO_ROOT / "src/mobile_robot_sim/launch/sim.launch.py"
+VIRTUAL_SENSOR_SCRIPT_PATH = REPO_ROOT / "src/mobile_robot_sim/scripts/virtual_range_sensors.py"
 BRINGUP_PACKAGE_PATH = REPO_ROOT / "src/mobile_robot_bringup/package.xml"
 DESCRIPTION_XACRO_PATH = REPO_ROOT / "src/mobile_robot_description/urdf/mobile_robot.urdf.xacro"
 
@@ -58,11 +59,19 @@ def test_robot_description_uses_gz_ros2_control_integration() -> None:
     assert "controllers.yaml" in xacro_text
 
 
-def test_teleop_bringup_package_stays_within_task_3_scope() -> None:
+def test_sim_launch_starts_virtual_range_sensors_from_sim_world() -> None:
+    assert VIRTUAL_SENSOR_SCRIPT_PATH.is_file(), "virtual_range_sensors.py should exist"
+
+    launch_text = SIM_LAUNCH_PATH.read_text(encoding="utf-8")
+
+    assert "virtual_range_sensors" in launch_text
+    assert "indoor_demo.sdf" in launch_text
+    assert "/sensors/fused_scan" in VIRTUAL_SENSOR_SCRIPT_PATH.read_text(encoding="utf-8")
+
+
+def test_bringup_package_keeps_core_runtime_dependencies() -> None:
     package_text = BRINGUP_PACKAGE_PATH.read_text(encoding="utf-8")
 
     assert "<exec_depend>mobile_robot_sim</exec_depend>" in package_text
     assert "<exec_depend>teleop_twist_keyboard</exec_depend>" in package_text
     assert "<exec_depend>twist_mux</exec_depend>" in package_text
-    assert "<exec_depend>mobile_robot_navigation</exec_depend>" not in package_text
-    assert "<exec_depend>mobile_robot_safety</exec_depend>" not in package_text

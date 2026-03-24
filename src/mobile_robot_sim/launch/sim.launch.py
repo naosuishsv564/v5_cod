@@ -67,6 +67,13 @@ def generate_launch_description() -> LaunchDescription:
         arguments=["diff_drive_controller", "--controller-manager", "/controller_manager"],
         output="screen",
     )
+    virtual_range_sensors = Node(
+        package="mobile_robot_sim",
+        executable="virtual_range_sensors",
+        name="virtual_range_sensors",
+        parameters=[{"world_sdf": world, "use_sim_time": True}],
+        output="screen",
+    )
 
     load_joint_state_broadcaster = RegisterEventHandler(
         OnProcessExit(target_action=spawn_robot, on_exit=[joint_state_broadcaster])
@@ -83,5 +90,6 @@ def generate_launch_description() -> LaunchDescription:
             spawn_robot,
             load_joint_state_broadcaster,
             load_diff_drive_controller,
+            virtual_range_sensors,
         ]
     )
